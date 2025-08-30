@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vue Product Cart Lab</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- Vue.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.3.4/vue.global.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- Navbar -->
+        <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+            <div class="container">
+                <a class="navbar-brand" href="#">
+                    <i class="fas fa-store me-2"></i>
+                    Vue Store
+                </a>
+                
+                <div class="navbar-nav ms-auto">
+                    <div class="nav-item position-relative">
+                        <button class="btn btn-outline-light" type="button">
+                            <i class="fas fa-shopping-cart me-2"></i>
+                            Cart
+                            <span class="cart-badge" v-if="cartCount > 0">{{ cartCount }}</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container mt-4">
+            <!-- Discount Banner -->
+            <div v-if="discount > 0" class="discount-banner">
+                <i class="fas fa-fire me-2"></i>
+                Special Offer: {{ discount }}% OFF on all products!
+                <i class="fas fa-fire ms-2"></i>
+            </div>
+
+            <!-- Controls -->
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <button 
+                        @click="showProducts = !showProducts" 
+                        class="btn toggle-btn px-4 py-2 rounded-pill">
+                        <i class="fas" :class="showProducts ? 'fa-eye-slash' : 'fa-eye'"></i>
+                        {{ showProducts ? 'Hide Products' : 'Show Products' }}
+                    </button>
+                </div>
+                <div class="col-md-6 text-end">
+                    <div class="badge bg-secondary fs-6 px-3 py-2">
+                        Total Products: {{ products.length }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Products Grid -->
+            <div v-show="showProducts">
+                <!-- Empty State -->
+                <div v-if="products.length === 0" class="empty-state">
+                    <i class="fas fa-box-open"></i>
+                    <h3>No Products Available</h3>
+                    <p class="lead">Check back later for new products!</p>
+                </div>
+
+                <!-- Products List -->
+                <div v-else class="row g-4">
+                    <div 
+                        v-for="product in products" 
+                        :key="product.id" 
+                        class="col-lg-4 col-md-6 col-sm-12">
+                        <div class="card product-card shadow-sm h-100">
+                            <!-- Product Image -->
+                            <img 
+                                :src="product.image" 
+                                class="card-img-top" 
+                                style="height: 200px; object-fit: cover;"
+                                :alt="product.name">
+                            
+                            <div class="card-body d-flex flex-column">
+                                <!-- Product Name -->
+                                <h5 
+                                    class="card-title" 
+                                    :class="{ 'out-of-stock': !product.inStock }">
+                                    {{ product.name }}
+                                </h5>
+                                
+                                <!-- Product Description -->
+                                <p class="card-text text-muted small">
+                                    {{ product.description }}
+                                </p>
+                                
+                                <!-- Price -->
+                                <div class="mb-2">
+                                    <span class="h5 text-primary">{{ formatEGP(product.price) }}</span>
+                                    <span v-if="discount > 0" class="text-decoration-line-through text-muted ms-2">
+                                        {{ formatEGP(product.price / (1 - discount/100)) }}
+                                    </span>
+                                </div>
+                                
+                                <!-- Stock Status with EGP thresholds -->
+                                <div class="mb-3">
+                                    <span v-if="product.inStock && product.price >= 2450" class="badge stock-in">
+                                        <i class="fas fa-check-circle me-1"></i>
+                                        In Stock
+                                    </span>
+                                    <span v-else-if="product.inStock && product.price < 2450" class="badge stock-limited">
+                                        <i class="fas fa-exclamation-triangle me-1"></i>
+                                        Limited Stock
+                                    </span>
+                                    <span v-else class="badge stock-out">
+                                        <i class="fas fa-times-circle me-1"></i>
+                                        Out of Stock
+                                    </span>
+                                </div>
+                                
+                                <!-- Add to Cart Button -->
+                                <button 
+                                    @click="addToCart(product)" 
+                                    class="btn btn-primary mt-auto"
+                                    :disabled="!product.inStock">
+                                    <i class="fas fa-cart-plus me-2"></i>
+                                    {{ product.inStock ? 'Add to Cart' : 'Unavailable' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cart Summary -->
+            <div v-if="cartCount > 0" class="row mt-5">
+                <div class="col-12">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h5 class="card-title">
+                                <i class="fas fa-shopping-cart me-2"></i>
+                                Cart Summary
+                            </h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <p class="mb-1">Items in cart: <strong>{{ cartCount }}</strong></p>
+                                    <p class="mb-1">Total: <strong>{{ formatEGP(totalPrice) }}</strong></p>
+                                    <p v-if="discount > 0" class="mb-0 text-success">
+                                        You saved: {{ formatEGP(savedAmount) }} ({{ discount }}% off)
+                                    </p>
+                                </div>
+                                <div class="col-md-6 text-end">
+                                    <button @click="clearCart" class="btn btn-outline-danger me-2">
+                                        <i class="fas fa-trash me-2"></i>
+                                        Clear Cart
+                                    </button>
+                                    <button class="btn btn-success">
+                                        <i class="fas fa-credit-card me-2"></i>
+                                        Checkout
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
